@@ -53,7 +53,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -64,7 +64,9 @@ jobs:
         run: npm ci
 
       - name: Initialize Android project
-        run: npx @capacitor/cli add android
+        run: |
+          npx @capacitor/cli add android
+          chmod +x android/gradlew
 
       - name: Sync Capacitor
         run: npx @capacitor/cli sync android
@@ -74,7 +76,12 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Copy APK to workspace
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk ./campusly-release.apk
+        run: |
+          if [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp android/app/build/outputs/apk/debug/app-debug.apk ./campusly-release.apk
+          else
+            find android -name "*debug*.apk" -exec cp {} ./campusly-release.apk \;
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -109,6 +116,8 @@ jobs:
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: "Campusly ${{ env.RELEASE_TAG }}"
